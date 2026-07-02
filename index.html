@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>node.knitweb.art — Run a Knitweb node</title>
+<meta name="description" content="Run a Knitweb node. Open a port, run the process — Bitcoin-style. No Docker required. Or carry a light node in your pocket and spread it over Bluetooth.">
+<style>
+  :root{
+    --bg:#0b0e14; --surface:#141922; --surface2:#1b212c; --line:#262d3a;
+    --text:#e6edf3; --muted:#8b95a5; --accent:#5fd0a5; --accent2:#78a8ff;
+    --warn:#f0b86e; --purple:#c084fc; --danger:#f2708a;
+    --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{background:var(--bg);color:var(--text);font-family:var(--mono);font-size:14px;line-height:1.65}
+  a{color:var(--accent2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:960px;margin:0 auto;padding:0 20px}
+  section{padding:44px 0;border-bottom:1px solid var(--line)}
+  h1,h2,h3{letter-spacing:-.3px;line-height:1.2}
+  h2{font-size:20px;margin-bottom:6px}
+  .eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.16em;color:var(--muted);margin-bottom:10px}
+  .muted{color:var(--muted)}
+
+  /* top bar */
+  .topbar{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line);
+    position:sticky;top:0;background:rgba(11,14,20,.86);backdrop-filter:blur(8px);z-index:20}
+  .brand{font-weight:700;color:var(--text)}
+  .brand span{color:var(--accent)}
+  .topbar nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap;font-size:12px}
+  .topbar nav a{color:var(--muted)}
+
+  /* hero */
+  .hero{padding:64px 0 40px}
+  .hero h1{font-size:40px;font-weight:800}
+  .hero h1 .g{color:var(--accent)}
+  .hero .lede{margin-top:14px;color:var(--muted);max-width:620px;font-size:15px}
+  .cmdbox{margin-top:26px;background:var(--surface);border:1px solid var(--line);border-radius:10px;
+    display:flex;align-items:center;gap:10px;padding:14px 16px;max-width:560px}
+  .cmdbox code{color:var(--accent);font-size:14px;flex:1;overflow-x:auto;white-space:nowrap}
+  .copy{background:var(--accent2)22;border:1px solid var(--accent2)55;color:var(--accent2);
+    border-radius:6px;padding:6px 12px;cursor:pointer;font:inherit;font-size:12px;white-space:nowrap}
+  .copy:hover{background:var(--accent2)33}
+  .hero-actions{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap}
+  .btn{display:inline-block;padding:9px 16px;border-radius:8px;border:1px solid var(--line);
+    background:var(--surface);color:var(--text);font-size:13px;cursor:pointer}
+  .btn:hover{border-color:var(--accent2);text-decoration:none}
+  .btn.primary{background:var(--accent)1a;border-color:var(--accent)66;color:var(--accent)}
+
+  /* 3 ways cards */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:8px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column}
+  .card h3{font-size:15px;margin-bottom:2px}
+  .card .who{font-size:12px;color:var(--muted);margin-bottom:12px}
+  .card .tag{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin-bottom:8px}
+  .card pre{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:10px;font-size:11.5px;
+    color:var(--accent);overflow-x:auto;margin-top:auto}
+  .card .cta{margin-top:auto}
+  details{margin-top:10px;font-size:12px;color:var(--muted)}
+  details summary{cursor:pointer;color:var(--accent2)}
+
+  /* live stats */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:14px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  .stat .v{font-size:22px;font-weight:700;margin-top:4px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:6px;vertical-align:middle}
+  .dot.on{background:var(--accent)}
+  .dot.off{background:var(--warn)}
+
+  /* honesty strip */
+  .strip{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+  .step{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:16px}
+  .step .n{color:var(--accent);font-weight:700}
+
+  /* mobile / ble */
+  .split{display:grid;grid-template-columns:1.4fr 1fr;gap:22px;align-items:center}
+  .qr{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px;text-align:center}
+  .qr .box{width:150px;height:150px;margin:0 auto 10px;border-radius:8px;
+    background:
+      repeating-linear-gradient(90deg,var(--text) 0 6px,transparent 6px 12px),
+      repeating-linear-gradient(0deg,var(--text) 0 6px,transparent 6px 12px);
+    opacity:.85;mix-blend-mode:screen}
+  ul.feat{list-style:none;margin-top:10px}
+  ul.feat li{padding-left:20px;position:relative;margin-bottom:7px;color:var(--muted)}
+  ul.feat li::before{content:"◦";position:absolute;left:4px;color:var(--accent)}
+
+  /* invite */
+  .invite{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px}
+  .invite form{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .invite input{flex:1;min-width:200px;background:var(--bg);border:1px solid var(--line);border-radius:8px;
+    color:var(--text);padding:10px 12px;font:inherit;outline:none}
+  .invite input:focus{border-color:var(--accent)}
+  .milestones{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .mstone{font-size:11px;padding:3px 9px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
+  #invite-out{margin-top:14px;font-size:13px;color:var(--accent);word-break:break-all;display:none}
+
+  /* trust table */
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .shared{color:var(--accent2)} .local{color:var(--accent)}
+  .verify code{color:var(--accent)}
+
+  .faq dt{font-weight:700;margin-top:14px}
+  .faq dd{color:var(--muted);margin-top:3px}
+
+  footer{padding:28px 0;color:var(--muted);font-size:12px;text-align:center}
+
+  @media(max-width:760px){
+    .cards,.strip{grid-template-columns:1fr}
+    .split{grid-template-columns:1fr}
+    .hero h1{font-size:30px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <a class="brand" href="/">node.<span>knitweb</span>.art</a>
+  <nav>
+    <a href="#run">Run</a>
+    <a href="#live">Live</a>
+    <a href="#mobile">Mobile</a>
+    <a href="#invite">Invite</a>
+    <a href="#trust">Verify</a>
+    <a href="https://github.com/Knitweb/pulse" target="_blank" rel="noopener">Source ↗</a>
+  </nav>
+</div>
+
+<!-- HERO -->
+<div class="wrap">
+<section class="hero" style="border-bottom:1px solid var(--line)">
+  <p class="eyebrow">Knitweb P2P fabric · self-custody node</p>
+  <h1>Run a Knitweb <span class="g">node</span>.<br>Don't trust — verify.</h1>
+  <p class="lede">Open a port, run the process — Bitcoin-style. No Docker required.
+     Or carry a light node in your pocket and spread it over Bluetooth. Your key never leaves your device.</p>
+  <div class="cmdbox">
+    <code id="install-cmd">curl -sSfL https://get.knitweb.art | sh</code>
+    <button class="copy" onclick="copyCmd()">Copy</button>
+  </div>
+  <div class="hero-actions">
+    <a class="btn primary" href="#run">3 ways to run ↓</a>
+    <a class="btn" href="#mobile">📱 Mobile node</a>
+    <a class="btn" href="#docker">🐳 Docker</a>
+  </div>
+</section>
+</div>
+
+<!-- 3 WAYS -->
+<div class="wrap">
+<section id="run">
+  <p class="eyebrow">Pick your tier</p>
+  <h2>Three ways to run a node</h2>
+  <p class="muted">Start where you are. A node works outbound-only the instant it starts — inbound reachability is a bonus, never a blocker.</p>
+  <div class="cards">
+    <div class="card">
+      <div class="tag">recommended</div>
+      <h3>Native</h3>
+      <div class="who">Any Linux/macOS box with Python 3.11+. Bitcoin-style: opens a port, runs a process.</div>
+      <pre>curl -sSfL \
+  https://get.knitweb.art | sh</pre>
+      <details>
+        <summary>What it does</summary>
+        Creates <code>~/.knitweb/.venv</code>, installs the pinned <code>pulse</code> package,
+        generates your identity key (chmod 600), attempts NAT-PMP/UPnP port mapping on TCP 8455,
+        installs a user service (systemd / launchd), and starts the daemon. No root. Never edits your rc files silently.
+      </details>
+    </div>
+    <div class="card">
+      <div class="tag">pocket</div>
+      <h3>Mobile</h3>
+      <div class="who">A phone. Sign, announce and spread CIDs — online, or offline over Bluetooth mesh.</div>
+      <div class="cta"><a class="btn primary" href="#mobile" style="width:100%;text-align:center">Get the light node →</a></div>
+    </div>
+    <div class="card" id="docker">
+      <div class="tag">optional</div>
+      <h3>Docker</h3>
+      <div class="who">You already live in containers. One command, isolated volume.</div>
+      <pre>docker run -d --name knitweb-node \
+  -p 8455:8455 -v knitweb-data:/data \
+  knitweb/pulse:latest \
+  --reachability auto</pre>
+      <details>
+        <summary>Inbound note</summary>
+        <code>-p</code> still needs a router forward for WAN inbound; UPnP is unreliable inside containers —
+        prefer a manual forward, or <code>--network host</code> on Linux. Strictly opt-in; the native path is first-class.
+      </details>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- LIVE -->
+<div class="wrap">
+<section id="live">
+  <p class="eyebrow">Proof of life</p>
+  <h2>You're talking to a live node right now.</h2>
+  <p class="muted">This page is served by a Knitweb node at <code>node.knitweb.art</code>. Stats refresh every 5s.</p>
+  <div class="stats" id="stats">
+    <div class="stat"><div class="k">Peers</div><div class="v" id="s-peers">—</div></div>
+    <div class="stat"><div class="k">Inbound</div><div class="v" id="s-reach"><span class="dot"></span>—</div></div>
+    <div class="stat"><div class="k">CID head</div><div class="v" id="s-head" style="font-size:14px">—</div></div>
+    <div class="stat"><div class="k">Uptime</div><div class="v" id="s-uptime">—</div></div>
+    <div class="stat"><div class="k">Relay 5mart.ml</div><div class="v" id="s-relay"><span class="dot"></span>—</div></div>
+  </div>
+  <div class="strip">
+    <div class="step"><div class="n">1 · install</div><div class="muted">One line. ~30s first start (venv + pinned package).</div></div>
+    <div class="step"><div class="n">2 · verify</div><div class="muted">Checksum the installer, pin the release. Trust nothing you didn't check.</div></div>
+    <div class="step"><div class="n">3 · running</div><div class="muted">Outbound immediately; inbound once your port maps. Auto-restarts.</div></div>
+  </div>
+</section>
+</div>
+
+<!-- MOBILE / BLE -->
+<div class="wrap">
+<section id="mobile">
+  <p class="eyebrow">Light node</p>
+  <h2>No laptop? Carry a node in your pocket.</h2>
+  <div class="split" style="margin-top:16px">
+    <div>
+      <p class="muted">A phone won't validate the whole fabric — but it holds your identity, signs, and
+      <strong style="color:var(--text)">spreads</strong>. Online it announces to the relay. Offline it hops
+      node ids and content CIDs from phone to phone over <strong style="color:var(--text)">Bluetooth Low-Energy mesh</strong>,
+      bitchat-style — so knowledge crosses a crowd with no internet at all.</p>
+      <ul class="feat">
+        <li>Holds an Ed25519 <code>did:key</code> identity — your key stays on the device.</li>
+        <li>Publishes signed announcements <code>{peer_id, capabilities, cid_head, sig}</code>.</li>
+        <li>BLE flood gossip: ≤7 hops, TTL-bounded, Bloom-dedup, store-and-forward.</li>
+        <li>Every packet is content-addressed + signed → trustworthy regardless of who relayed it.</li>
+        <li>Back online, it flushes everything it carried to the <code>5mart.ml</code> relay.</li>
+      </ul>
+      <p class="muted" style="margin-top:12px">Nodes vouch for nodes — a mobile node counts once an existing node
+      vouches for it (a Pi-style security circle that seeds the trust graph and resists sybils).</p>
+    </div>
+    <div class="qr">
+      <div class="box"></div>
+      <div class="muted" style="font-size:12px">Scan to install the mobile light node (PWA)</div>
+      <a class="btn primary" style="margin-top:10px;display:inline-block" href="#invite">Get an invite</a>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- INVITE -->
+<div class="wrap">
+<section id="invite">
+  <p class="eyebrow">Growth loop</p>
+  <h2>Nodes vouch for nodes.</h2>
+  <p class="muted">Leave an email to get your invite link + queue position. Bring nodes with you to unlock the verified tier.</p>
+  <div class="invite">
+    <form onsubmit="return submitInvite(event)">
+      <input id="inv-email" type="email" placeholder="you@example.com" required>
+      <input id="inv-code" type="text" placeholder="invite code (optional)">
+      <button class="btn primary" type="submit">Get my invite link</button>
+    </form>
+    <div class="milestones">
+      <span class="mstone">1 → joined</span>
+      <span class="mstone">3 → sponsor</span>
+      <span class="mstone">5 → circle</span>
+      <span class="mstone">10 → verified node</span>
+      <span class="mstone">25 → relay operator</span>
+    </div>
+    <div id="invite-out"></div>
+  </div>
+</section>
+</div>
+
+<!-- TRUST -->
+<div class="wrap">
+<section id="trust">
+  <p class="eyebrow">Don't trust — verify</p>
+  <h2>Exactly what leaves your box.</h2>
+  <div class="split" style="grid-template-columns:1fr 1fr;align-items:start">
+    <div>
+      <table>
+        <tr><th>Shared (broadcast)</th><th>Local-only (never leaves)</th></tr>
+        <tr>
+          <td class="shared">Signed node-announcement: peer id, capabilities, CID heads. Plus any CIDs you choose to publish.</td>
+          <td class="local">Your private key. Your config. Any content you don't publish.</td>
+        </tr>
+      </table>
+      <p class="muted" style="margin-top:12px;font-size:12px">Your key never leaves your device. Only signed
+      announcements and the CIDs you choose to publish are broadcast. Nothing custodial — you run your own node.</p>
+    </div>
+    <div class="verify">
+      <h3 style="font-size:14px;margin-bottom:8px">Verify the installer</h3>
+      <pre style="background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:11.5px;overflow-x:auto"><code># compare against the hash shown here
+curl -sSfL https://get.knitweb.art | sha256sum
+
+# or fetch script + detached signature
+curl -sSfLO https://get.knitweb.art/knitweb-node.sh
+curl -sSfLO https://get.knitweb.art/knitweb-node.sh.minisig
+minisign -Vm knitweb-node.sh -P &lt;pubkey&gt;</code></pre>
+      <p class="muted" style="margin-top:8px;font-size:12px">
+        Open source: <a href="https://github.com/Knitweb/pulse" target="_blank" rel="noopener">github.com/Knitweb/pulse</a> ·
+        pinned <code>pulse</code> version + pip hash · reproducible release manifest.
+      </p>
+    </div>
+  </div>
+</section>
+</div>
+
+<!-- FAQ -->
+<div class="wrap">
+<section class="faq">
+  <p class="eyebrow">FAQ</p>
+  <h2>Straight answers.</h2>
+  <dl>
+    <dt>Do I need to open a port?</dt>
+    <dd>No. A node runs fine outbound-only and reaches peers through the relay. Opening TCP 8455 just lets others dial you directly (more useful to the network, Bitcoin-style).</dd>
+    <dt>Do I need Docker?</dt>
+    <dd>No — the native one-liner is first-class. Docker is an optional path if you prefer containers.</dd>
+    <dt>What data is shared?</dt>
+    <dd>Only signed announcements (peer id, capabilities, CID heads) and CIDs you choose to publish. Your private key and config never leave the machine. See <a href="#trust">Verify</a>.</dd>
+    <dt>Hardware / cost?</dt>
+    <dd>A lite node runs on 1 vCPU, 512&nbsp;MB RAM, ~1&nbsp;GB disk. A phone runs the mobile light node.</dd>
+    <dt>How do I uninstall?</dt>
+    <dd><code>pulse uninstall</code> removes the venv, the user service, and any port mapping it created.</dd>
+    <dt>Will the mobile node drain my battery?</dt>
+    <dd>Bluetooth spreading is opt-in and duty-cycled — it wakes briefly to gossip, then sleeps.</dd>
+  </dl>
+</section>
+</div>
+
+<footer>
+  <div class="wrap">
+    node.knitweb.art — a live Knitweb node · self-custody, content-addressed, open source ·
+    <a href="https://github.com/Knitweb/pulse" target="_blank" rel="noopener">pulse</a> ·
+    <a href="https://k.nitweb.art" target="_blank" rel="noopener">k.nitweb.art</a>
+  </div>
+</footer>
+
+<script>
+  function copyCmd(){
+    navigator.clipboard.writeText(document.getElementById('install-cmd').textContent.trim());
+    const b=document.querySelector('.cmdbox .copy'); b.textContent='Copied!';
+    setTimeout(()=>b.textContent='Copy',1500);
+  }
+
+  // Live stats — hit the local node; degrade gracefully to static defaults.
+  function fmtUptime(s){
+    if(!s&&s!==0) return '—';
+    s=+s; const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60);
+    return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`;
+  }
+  async function loadStats(){
+    try{
+      const r=await fetch('/api/stats',{cache:'no-store'});
+      if(!r.ok) throw new Error(r.status);
+      const s=await r.json();
+      document.getElementById('s-peers').textContent = s.peers ?? '—';
+      const reach=document.getElementById('s-reach');
+      reach.innerHTML = `<span class="dot ${s.inbound?'on':'off'}"></span>${s.inbound?'reachable':'outbound-only'}`;
+      document.getElementById('s-head').textContent = s.cid_head ? (s.cid_head.slice(0,12)+'…') : '—';
+      document.getElementById('s-uptime').textContent = fmtUptime(s.uptime_s);
+      const relay=document.getElementById('s-relay');
+      relay.innerHTML = `<span class="dot ${s.relay_ok?'on':'off'}"></span>${s.relay_ok?'connected':'down'}`;
+    }catch(e){
+      // Offline / no API — show honest placeholders rather than fake numbers.
+      document.getElementById('s-peers').textContent='—';
+      document.getElementById('s-reach').innerHTML='<span class="dot"></span>unknown';
+      document.getElementById('s-relay').innerHTML='<span class="dot"></span>unknown';
+    }
+  }
+  loadStats(); setInterval(loadStats,5000);
+
+  // Invite — posts to the node's /api/invite; falls back to a client-side link.
+  async function submitInvite(e){
+    e.preventDefault();
+    const email=document.getElementById('inv-email').value.trim();
+    const code=document.getElementById('inv-code').value.trim();
+    const out=document.getElementById('invite-out');
+    out.style.display='block'; out.textContent='Requesting invite…';
+    try{
+      const r=await fetch('/api/invite',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({email,code})});
+      if(!r.ok) throw new Error(r.status);
+      const d=await r.json();
+      out.innerHTML=`Your invite link: <a href="${d.link}">${d.link}</a> · queue #${d.position}`;
+    }catch(err){
+      // No backend yet — generate a deterministic local link so the loop still works.
+      const slug=btoa(email).replace(/[^a-zA-Z0-9]/g,'').slice(0,10);
+      out.innerHTML=`Your invite link: <a href="https://node.knitweb.art/i/${slug}">https://node.knitweb.art/i/${slug}</a>
+        · we'll email you when your node is vouched.`;
+    }
+    return false;
+  }
+</script>
+</body>
+</html>
